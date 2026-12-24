@@ -1,0 +1,76 @@
+// The block: soft matter with a constant-ish volume. level 0 = standing tall, 1 = pressed flat.
+const $ = id => document.getElementById(id);
+const stage = $('stage'), path = $('block'), num = $('num'), tag = $('tag'), floor = $('floor');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let target = 0, x = 0, v = 0, stiff = 420, last = 0, W = 0, H = 0, base = 0, dirty = true, wide = null, text = '0', label = '';
+const mix = (a, b, t) => a + (b - a) * t;
+
+// Digit widths at narrow, normal and wide settings, measured once from the real font.
+function measure() {
+  const m = document.createElement('span');
+  m.style.cssText = 'position:absolute;visibility:hidden;font-weight:850;font-size:100px;font-variant-numeric:tabular-nums';
+  m.textContent = '0000000000'; document.body.append(m);
+  wide = [50, 100, 150].map(s => { m.style.fontStretch = s + '%'; return m.getBoundingClientRect().width / 1000; });
+  m.remove(); dirty = true;
+}
+function resize() { W = stage.clientWidth; H = stage.clientHeight; base = floor.offsetHeight; dirty = true; }
+
+function draw() {
+  const room = H - base, p = x;
+  const h = Math.max(70, mix(room * .97, Math.max(96, room * .2), p));
+  const w = Math.min(W, mix(W * .74, W * .97, p));
+  const bulge = Math.max(0, p) * Math.min(26, h * .16) - Math.min(0, p) * -30;
+  const l = (W - w) / 2 + Math.max(0, bulge), r = W - l, b = H - base, t = b - h, c = Math.min(mix(34, 46, p), h / 2.2);
+  // Trace a rounded slab, then push the sides out by a smooth curve so it bulges like clay.
+  const pts = [], add = (px, py) => {
+    const u = (py - t) / h, out = Math.sin(Math.PI * Math.min(1, Math.max(0, u))) * bulge, dip = Math.max(0, p) * 6 * Math.sin(Math.PI * Math.min(1, Math.max(0, (px - l) / (r - l)))) * (1 - u);
+    pts.push(`${(px + out * Math.sign(px - W / 2)).toFixed(1)} ${(py + dip).toFixed(1)}`);
+  };
+  const arc = (cx, cy, rad, from) => { for (let i = 0; i <= 8; i++) { const a = (from + i / 8) * Math.PI / 2; add(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); } };
+  const down = px => { for (let i = 1; i < 12; i++) add(px, mix(t + c, b - 8, i / 12)); };
+  for (let i = 0; i <= 12; i++) add(mix(l + c, r - c, i / 12), t);
+  arc(r - c, t + c, c, -1); down(r); arc(r - 8, b - 8, 8, 0); arc(l + 8, b - 8, 8, 1);
+  for (let i = 11; i > 0; i--) add(l, mix(t + c, b - 8, i / 12));
+  arc(l + c, t + c, c, 2);
+  path.setAttribute('d', 'M' + pts.join('L') + 'Z');
+  if (!wide) return;
+  const q = Math.min(1, Math.max(0, p)), s = mix(50, 150, q);
+  const em = s < 100 ? mix(wide[0], wide[1], (s - 50) / 50) : mix(wide[1], wide[2], (s - 100) / 50);
+  const tagH = label ? 34 : 0, n = Math.max(2, text.length);
+  const size = Math.min((r - l) * .84 / (n * em), (h - tagH) * .92);
+  const nw = text.length * em * size, tall = Math.min(1.7, Math.max(1, (h - tagH) * .74 / size)), all = size * tall + tagH, y = t + (h - all) / 2;
+  num.style.fontSize = size + 'px'; num.style.fontStretch = s + '%';
+  num.style.transform = `translate(${(W - nw) / 2}px,${y}px) scaleY(${tall})`;
+  tag.style.transform = `translate(${(W - tag.offsetWidth) / 2}px,${y + size * tall}px)`;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.04, (now - last) / 1000); last = now;
+  if (!dirty && Math.abs(target - x) < .0005 && Math.abs(v) < .001) return;
+  const damp = 2 * Math.sqrt(stiff) * (calm.matches || target > x ? 1 : .5);
+  for (let i = 0; i < 4; i++) { v += ((target - x) * stiff - v * damp) * dt / 4; x += v * dt / 4; }
+  dirty = false;
+  if (H) draw();
+}
+
+export const block = {
+  calm,
+  press(p, k = 420) { target = p; stiff = k; },
+  jump(p) { target = x = p; v = 0; dirty = true; },
+  number(n) { text = String(n); num.textContent = text; dirty = true; },
+  label(s) { label = s; tag.textContent = s; dirty = true; },
+  colour(i) { stage.style.setProperty('--fill', `var(--p${i % 5})`); },
+  layers(sets) {
+    floor.replaceChildren(...sets.map((s, i) => {
+      const e = document.createElement('i');
+      e.style.cssText = `height:${Math.max(8, Math.min(26, s.reps * 1.2))}px;background:var(--p${i % 5})`;
+      return e;
+    }));
+    resize();
+  },
+};
+new ResizeObserver(resize).observe(stage);
+document.fonts.load('850 100px Anybody', '0123456789').then(measure, measure);
+document.fonts.ready.then(measure);
+requestAnimationFrame(frame);

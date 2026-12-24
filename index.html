@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Press</title>
+<meta name="description" content="A push-up counter that watches your face, not your data.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb3c7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#3a0512" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Press">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="preload" href="vendor/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="press.css">
+</head>
+<body data-view="home">
+
+<main id="press">
+  <header>
+    <div class="row">
+      <button id="to-history" class="plain">History</button>
+      <button id="to-settings" class="plain" aria-haspopup="dialog">Settings</button>
+      <button id="end" class="plain solid" hidden>End set</button>
+      <button id="finish" class="plain solid" hidden>Finish workout</button>
+      <button id="cancel" class="plain" hidden>Cancel</button>
+      <video id="cam" playsinline muted hidden aria-label="Live camera preview"></video>
+    </div>
+    <h1 id="title" role="status">Press</h1>
+    <p id="hint"></p>
+    <div id="fix" class="row" hidden>
+      <span id="fix-label"></span>
+      <button id="minus" class="round" aria-label="One fewer">−</button>
+      <button id="plus" class="round" aria-label="One more">+</button>
+    </div>
+  </header>
+  <button id="stage" aria-label="Start workout">
+    <svg id="shape" aria-hidden="true"><path id="block"/></svg>
+    <span id="num" aria-hidden="true">0</span>
+    <span id="tag" aria-hidden="true"></span>
+    <span id="floor" aria-hidden="true"></span>
+  </button>
+</main>
+
+<main id="history" hidden>
+  <header>
+    <div class="row"><button id="to-press" class="plain solid">Back to Press</button></div>
+    <h1 id="streak"></h1>
+    <p id="totals"></p>
+    <section id="month" aria-label="Calendar">
+      <div class="row">
+        <button id="prev" class="round" aria-label="Previous month">‹</button>
+        <h2 id="month-name" aria-live="polite"></h2>
+        <button id="next" class="round" aria-label="Next month">›</button>
+      </div>
+      <div id="days"></div>
+    </section>
+  </header>
+  <div id="strata"></div>
+  <p id="bedrock"></p>
+</main>
+
+<dialog id="settings" aria-labelledby="set-h">
+  <h2 id="set-h">Settings</h2>
+  <fieldset><legend>Count with</legend>
+    <label><input type="radio" name="mode" value="camera"> Camera</label>
+    <label><input type="radio" name="mode" value="touch"> Nose tap</label>
+  </fieldset>
+  <p class="small">Nose tap needs no camera: touch the block with your nose or chin at the bottom of each push-up.</p>
+  <fieldset><legend>Rest between sets</legend>
+    <label><input type="radio" name="rest" value="30"> 30 s</label>
+    <label><input type="radio" name="rest" value="60"> 60 s</label>
+    <label><input type="radio" name="rest" value="90"> 90 s</label>
+    <label><input type="radio" name="rest" value="120"> 2 min</label>
+  </fieldset>
+  <fieldset><legend>Sound on each push-up</legend>
+    <label><input type="radio" name="sound" value="on"> On</label>
+    <label><input type="radio" name="sound" value="off"> Off</label>
+  </fieldset>
+  <div class="row wrap">
+    <button id="backup" class="plain">Save a backup</button>
+    <label class="plain file">Restore a backup<input id="restore" type="file" accept=".json,application/json"></label>
+  </div>
+  <p class="small" id="where"></p>
+  <button class="plain solid" data-close>Done</button>
+</dialog>
+
+<dialog id="day" aria-labelledby="day-h">
+  <h2 id="day-h"></h2>
+  <div id="day-list"></div>
+  <button class="plain solid" data-close>Done</button>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

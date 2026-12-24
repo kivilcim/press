@@ -1,0 +1,188 @@
+import { createCounter } from './counter.js';
+import { loadDetector, openCamera, closeCamera, faceSize } from './camera.js';
+import { store, dayKey } from './store.js';
+import { block } from './block.js';
+import { drawHistory, initHistory, streak, today, count } from './strata.js';
+
+const $ = id => document.getElementById(id), opt = store.options, cam = $('cam');
+let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0;
+
+const say = (title, hint = '') => { if ($('title').textContent !== title) $('title').textContent = title; if ($('hint').textContent !== hint) $('hint').textContent = hint; };
+const show = (...ids) => { for (const id of ['to-history', 'to-settings', 'end', 'finish', 'cancel', 'fix']) $(id).hidden = !ids.includes(id); };
+const total = s => s.sets.reduce((n, x) => n + x.reps, 0);
+
+let toastTimer;
+function toast(text, action, act) {
+  clearTimeout(toastTimer); $('toast').replaceChildren(text);
+  if (action) { const b = document.createElement('button'); b.textContent = action; b.onclick = () => { act(); $('toast').replaceChildren(); }; $('toast').append(b); }
+  toastTimer = setTimeout(() => $('toast').replaceChildren(), action ? 8000 : 4000);
+}
+
+// Sound: a short knock per push-up, higher every tenth.
+let audio;
+function wakeAudio() { try { audio ||= new (self.AudioContext || self.webkitAudioContext)(); audio.resume(); } catch { audio = null; } }
+function knock(freq = 180, len = .12) {
+  if (!audio || opt.sound === 'off') return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = 'triangle'; o.frequency.setValueAtTime(freq * 1.6, t); o.frequency.exponentialRampToValueAtTime(freq, t + len);
+  g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+async function stayAwake(on) {
+  try { if (on) lock ||= await navigator.wakeLock.request('screen'); else { await lock?.release(); lock = null; } } catch { lock = null; }
+}
+
+// Safari and the Home Screen app keep separate histories, so ask for the icon first.
+const inTab = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+
+function home() {
+  phase = 'home'; run++; clearInterval(ticker); closeCamera(cam); cam.hidden = true; stayAwake(false); session = null;
+  show('to-history', 'to-settings'); $('stage').disabled = false; $('stage').setAttribute('aria-label', 'Start workout');
+  const n = streak();
+  say(n > 1 ? `Day ${n}` : 'Press', inTab ? 'First, tap Share, then Add to Home Screen. Workouts done here stay in Safari.' : opt.mode === 'touch' ? 'Lay your phone flat under your face. Your nose does the counting.' : 'Lay your phone flat under your face. The block goes down when you do.');
+  block.layers([]); block.colour(0); block.press(0); block.number(today()); block.label('today, tap to start');
+}
+
+function counted(n) {
+  reps = n; block.number(n); knock(n % 10 ? 180 : 320, n % 10 ? .12 : .3);
+  say(`Set ${session.sets.length + 1}`, '');
+}
+
+async function startSet() {
+  wakeAudio(); stayAwake(true); clearInterval(ticker);
+  if (phase === 'rest') { session.sets.at(-1).rest = Math.round((Date.now() - restAt) / 1000); store.put(session); }
+  session ||= { id: crypto.randomUUID?.() || 's' + Date.now() + Math.random().toString(36).slice(2, 8), at: Date.now(), day: dayKey(new Date()), sets: [] };
+  const me = ++run, n = session.sets.length;
+  reps = 0; block.layers(session.sets); block.colour(n); block.press(0); block.number(0); block.label('');
+  if (opt.mode === 'touch') {
+    phase = 'work'; setAt = Date.now(); show('end'); $('stage').setAttribute('aria-label', 'Tap once for each push-up');
+    return say(`Set ${n + 1}`, 'Touch the block with your nose at the bottom.');
+  }
+  phase = 'find'; show('cancel'); $('stage').disabled = true;
+  say('Getting the camera ready', 'The first time takes a few seconds.');
+  try {
+    if (!cam.srcObject) await openCamera(cam);
+    if (me !== run) return phase === 'home' && closeCamera(cam);
+    cam.hidden = false;
+    await loadDetector();
+    if (me !== run) return;
+  } catch (e) {
+    if (me !== run) return;
+    const had = session.sets.length; closeCamera(cam); cam.hidden = true;
+    opt.mode = 'touch'; store.saveOptions();
+    if (had) { $('stage').disabled = false; startSet(); } else home();
+    return toast(e.name === 'NotAllowedError' ? 'The camera is off here, so I switched to nose tap. You can change this in Settings.'
+      : e.name === 'NotFoundError' ? 'No camera found, so I switched to nose tap.' : 'Face tracking did not load, so I switched to nose tap.');
+  }
+  counter = createCounter(); lastFrame = -1;
+  say('Get into position', 'Arms straight, face over the phone. Hold still for a second.');
+  requestAnimationFrame(t => watch(t, me));
+}
+
+function watch(now, me) {
+  if (me !== run) return;
+  requestAnimationFrame(t => watch(t, me));
+  if (cam.readyState < 2 || cam.currentTime === lastFrame) return;
+  lastFrame = cam.currentTime;
+  let r;
+  try { r = counter.feed(faceSize(cam, now), now); } catch { return; }
+  if (phase === 'find') {
+    if (r.event === 'ready') { phase = 'work'; setAt = Date.now(); show('end'); say(`Set ${session.sets.length + 1}`, 'Go.'); knock(320, .3); }
+    else say(r.lost ? 'Looking for your face' : 'Hold still', r.lost ? 'Arms straight, face over the phone. More light helps.' : 'Finding your top position.');
+    return;
+  }
+  block.press(r.p, 620);
+  if (r.event === 'rep') { counted(r.reps); nudge = 0; }
+  else if (r.event === 'shallow') { nudge = now; say(`Set ${session.sets.length + 1}`, 'Go lower for that one to count.'); }
+  else if (r.lostFor > 1500 && r.state === 'up') say('I lost your face', reps ? 'Stay away and this set ends by itself.' : 'Bring your face back over the phone.');
+  else if (!r.lost && $('title').textContent === 'I lost your face') say(`Set ${session.sets.length + 1}`);
+  if (reps && r.lostFor > (r.state === 'up' ? 4500 : 9000)) endSet(r.lostFor);
+}
+
+function endSet(idle = 0) {
+  run++; $('stage').disabled = false; block.press(0);
+  if (!reps) { if (session.sets.length) return rest(); return home(); }
+  session.sets.push({ reps, secs: Math.max(1, Math.round((Date.now() - setAt - idle) / 1000)), rest: 0 });
+  store.put(session); restAt = Date.now(); rest();
+}
+
+// Rest: the finished set drops to the floor as a layer and the block swells back up as you recover.
+function rest() {
+  phase = 'rest'; show('finish', 'fix'); cam.hidden = true; closeCamera(cam);
+  const next = session.sets.length + 1, len = Number(opt.rest); let rang = false;
+  $('stage').setAttribute('aria-label', `Start set ${next}`);
+  block.layers(session.sets); block.colour(next - 1); block.jump(1); block.label(`Tap to start set ${next}`);
+  const tick = () => {
+    const left = Math.max(0, Math.ceil(len - (Date.now() - restAt) / 1000));
+    block.number(left); block.press(left / len, 30);
+    if (left) return say('Rest', `${count(total(session), 'push-up')} so far.`);
+    say('Ready when you are', `${count(total(session), 'push-up')} so far.`);
+    if (!rang) { rang = true; if (Date.now() - restAt < len * 1000 + 3000) knock(320, .4); }
+  };
+  const fixText = () => { $('fix-label').textContent = `Set ${next - 1}: ${session.sets.at(-1).reps}`; };
+  const fix = d => { const s = session.sets.at(-1); s.reps = Math.min(999, Math.max(1, s.reps + d)); store.put(session); fixText(); block.layers(session.sets); tick(); };
+  $('minus').onclick = () => fix(-1); $('plus').onclick = () => fix(1);
+  clearInterval(ticker); ticker = setInterval(tick, 250); fixText(); tick();
+}
+
+function route() {
+  const h = location.hash === '#history';
+  if (h && phase !== 'home') home();
+  $('history').hidden = !h; $('press').hidden = h;
+  if (h) { drawHistory(); scrollTo(0, 0); } else if (phase === 'home') home();
+}
+const go = h => { location.hash = h; };
+
+// Nose tap: pressing the block is going down, letting go is coming up.
+let downAt = 0, lastTap = 0;
+$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && opt.mode === 'touch' && !downAt) { downAt = Date.now(); block.press(1, 900); } });
+const lift = () => {
+  if (phase === 'home') block.press(0);
+  if (!downAt) return; downAt = 0; block.press(0);
+  if (phase === 'work' && Date.now() - lastTap > 450) { lastTap = Date.now(); counted(reps + 1); }
+};
+addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+$('stage').addEventListener('click', e => {
+  if (phase === 'home' || phase === 'rest') return startSet();
+  if (phase === 'work' && opt.mode === 'touch' && e.detail === 0) counted(reps + 1); // keyboard
+});
+$('stage').addEventListener('contextmenu', e => e.preventDefault());
+$('end').onclick = () => endSet();
+$('cancel').onclick = () => { reps = 0; endSet(); };
+$('finish').onclick = () => { const n = total(session); home(); go('#history'); toast(`Saved ${count(n, 'push-up')}`); };
+$('to-history').onclick = () => go('#history');
+$('to-press').onclick = () => go('#press');
+addEventListener('hashchange', route);
+
+$('to-settings').onclick = () => {
+  for (const k of ['mode', 'rest', 'sound']) for (const i of document.getElementsByName(k)) i.checked = i.value === opt[k];
+  $('where').textContent = { cloud: 'Your workouts are saved privately in your Claude account. Camera pictures are never saved or sent.', waiting: 'Some workouts are on this device and still waiting to sync. Camera pictures are never saved or sent.', device: 'Your workouts are saved on this device only, so keep a backup. Camera pictures are never saved or sent.', nowhere: 'This browser is blocking storage, so workouts will not be kept.' }[store.where()];
+  $('settings').showModal();
+};
+$('settings').addEventListener('change', e => { if (e.target.name) { opt[e.target.name] = e.target.value; store.saveOptions(); } });
+$('settings').addEventListener('close', () => { if (phase === 'home') home(); });
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+$('backup').onclick = async () => {
+  const filename = `press-backup-${dayKey(new Date())}.json`, data = store.export();
+  try {
+    if (self.claude?.use) { const d = await claude.use('downloads'); if (!d) throw 0; await d.save({ filename, data }); return; }
+    const file = new File([data], filename, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click();
+  } catch { $('where').textContent = 'The backup was not saved.'; }
+};
+$('restore').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { $('where').textContent = `Added ${count(store.import(await f.text()), 'workout')} from the backup.`; }
+  catch { $('where').textContent = 'That file is not a Press backup. Nothing changed.'; }
+};
+initHistory(s => toast('Workout deleted', 'Undo', () => store.put(s)));
+store.onChange(() => { if (!$('history').hidden) drawHistory(); else if (phase === 'home') home(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && phase !== 'home') { lock = null; stayAwake(true); } });
+
+route();
+if (!block.calm.matches && phase === 'home') { setTimeout(() => phase === 'home' && block.press(1), 500); setTimeout(() => phase === 'home' && block.press(0), 1000); }
+if (opt.mode === 'camera') setTimeout(() => loadDetector().catch(() => {}), 1800);
+
+navigator.storage?.persist?.().catch(() => {});
+navigator.serviceWorker?.register('sw.js').catch(() => {});
