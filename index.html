@@ -27,8 +27,9 @@
       <button id="cancel" class="plain" hidden>Cancel</button>
       <video id="cam" playsinline muted hidden aria-label="Live camera preview"></video>
     </div>
-    <h1 id="title" role="status">Press</h1>
+    <h1><span id="title" role="status">Press</span></h1>
     <p id="hint"></p>
+    <button id="offer" class="plain solid" hidden></button>
     <div id="fix" class="row" hidden>
       <span id="fix-label"></span>
       <button id="minus" class="round" aria-label="One fewer">−</button>
@@ -92,6 +93,7 @@
   <button class="plain solid" data-close>Done</button>
 </dialog>
 
+<div id="spoken" class="sr" aria-live="assertive"></div>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

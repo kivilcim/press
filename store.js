@@ -1,6 +1,6 @@
 // Workouts are saved on this device first, then in your private space in Claude when that is available.
 // A workout: {id, at, day, sets:[{reps, secs, rest}]}
-const KEY = 'press.sessions', GONE = 'press.deleted', OPT = 'press.options';
+const KEY = 'press.sessions', GONE = 'press.deleted', OPT = 'press.options', DRAFT = 'press.draft', RESUME = 30 * 60e3;
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const int = (v, max) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -39,6 +39,22 @@ export const store = {
   onChange: f => { changed = f; },
   put(s) { const c = clean(s); if (!c) return; all.set(c.id, { ...c, synced: false }); gone.delete(c.id); keep(); sync(); changed(); },
   remove(id) { all.delete(id); gone.add(id); keep(); sync(); changed(); },
+  get: id => { const s = all.get(id); return s && structuredClone(plain(s)); },
+  // The set in progress: {id, at, day, n: finished sets, reps, secs, t: last change}. Written on every push-up.
+  draft: d => write(DRAFT, d),
+  // Keeps whatever was counted before the app closed. Returns the workout while it is recent enough to resume.
+  recover() {
+    const d = read(DRAFT, null);
+    if (!d) return null;
+    const sets = all.get(d.id)?.sets || [];
+    if (d.reps) {
+      const part = { reps: d.reps, secs: d.secs, rest: 0 }, fits = sets.length === d.n;
+      d.reps = 0; d.n = sets.length + (fits ? 1 : 0); write(DRAFT, d);
+      if (fits) this.put({ id: d.id, at: d.at, day: d.day, sets: [...sets, part] });
+    }
+    if (all.has(d.id) && Date.now() - d.t < RESUME) return d;
+    write(DRAFT, null); return null;
+  },
   where: () => col && [...all.values()].every(s => s.synced) ? 'cloud' : col ? 'waiting' : localOK ? 'device' : 'nowhere',
   export: () => JSON.stringify({ app: 'press', sessions: store.list().map(plain) }, null, 1),
   import(text) {

@@ -5,10 +5,13 @@ import { block } from './block.js';
 import { drawHistory, initHistory, streak, today, count } from './strata.js';
 
 const $ = id => document.getElementById(id), opt = store.options, cam = $('cam');
-let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0;
+let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0, findAt = 0, tapNow = false;
 
 const say = (title, hint = '') => { if ($('title').textContent !== title) $('title').textContent = title; if ($('hint').textContent !== hint) $('hint').textContent = hint; };
-const show = (...ids) => { for (const id of ['to-history', 'to-settings', 'end', 'finish', 'cancel', 'fix']) $(id).hidden = !ids.includes(id); };
+const show = (...ids) => { for (const id of ['to-history', 'to-settings', 'end', 'finish', 'cancel', 'fix']) $(id).hidden = !ids.includes(id); $('offer').hidden = true; };
+const offer = (text, act) => { $('offer').textContent = text; $('offer').onclick = act; $('offer').hidden = false; };
+const touch = () => tapNow || opt.mode === 'touch';
+const draft = () => store.draft({ id: session.id, at: session.at, day: session.day, n: session.sets.length, reps, secs: Math.max(1, Math.round((Date.now() - setAt) / 1000)), t: Date.now() });
 const total = s => s.sets.reduce((n, x) => n + x.reps, 0);
 
 let toastTimer;
@@ -36,15 +39,23 @@ async function stayAwake(on) {
 const inTab = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
 
 function home() {
-  phase = 'home'; run++; clearInterval(ticker); closeCamera(cam); cam.hidden = true; stayAwake(false); session = null;
-  show('to-history', 'to-settings'); $('stage').disabled = false; $('stage').setAttribute('aria-label', 'Start workout');
+  phase = 'home'; run++; clearInterval(ticker); closeCamera(cam); cam.hidden = true; stayAwake(false); session = null; tapNow = false;
+  show('to-history', 'to-settings'); $('stage').disabled = false; $('stage').setAttribute('aria-label', `${today()} today, tap to start workout`);
   const n = streak();
   say(n > 1 ? `Day ${n}` : 'Press', inTab ? 'First, tap Share, then Add to Home Screen. Workouts done here stay in Safari.' : opt.mode === 'touch' ? 'Lay your phone flat under your face. Your nose does the counting.' : 'Lay your phone flat under your face. The block goes down when you do.');
+  const open = store.recover();
+  if (open) offer(`Resume workout, ${store.get(open.id).sets.reduce((n, x) => n + x.reps, 0)} so far`, () => resume(open));
+  else if (opt.fellBack && opt.mode === 'touch') offer('Try the camera again', () => { opt.mode = 'camera'; startSet(); });
   block.layers([]); block.colour(0); block.press(0); block.number(today()); block.label('today, tap to start');
 }
 
+function resume(open) {
+  session = store.get(open.id); if (!session) return home();
+  wakeAudio(); stayAwake(true); restAt = open.t; rest();
+}
+
 function counted(n) {
-  reps = n; block.number(n); knock(n % 10 ? 180 : 320, n % 10 ? .12 : .3);
+  reps = n; draft(); $('spoken').textContent = n; block.number(n); knock(n % 10 ? 180 : 320, n % 10 ? .12 : .3);
   say(`Set ${session.sets.length + 1}`, '');
 }
 
@@ -53,8 +64,8 @@ async function startSet() {
   if (phase === 'rest') { session.sets.at(-1).rest = Math.round((Date.now() - restAt) / 1000); store.put(session); }
   session ||= { id: crypto.randomUUID?.() || 's' + Date.now() + Math.random().toString(36).slice(2, 8), at: Date.now(), day: dayKey(new Date()), sets: [] };
   const me = ++run, n = session.sets.length;
-  reps = 0; block.layers(session.sets); block.colour(n); block.press(0); block.number(0); block.label('');
-  if (opt.mode === 'touch') {
+  reps = 0; $('spoken').textContent = ''; block.layers(session.sets); block.colour(n); block.press(0); block.number(0); block.label('');
+  if (touch()) {
     phase = 'work'; setAt = Date.now(); show('end'); $('stage').setAttribute('aria-label', 'Tap once for each push-up');
     return say(`Set ${n + 1}`, 'Touch the block with your nose at the bottom.');
   }
@@ -66,22 +77,29 @@ async function startSet() {
     cam.hidden = false;
     await loadDetector();
     if (me !== run) return;
+    if (opt.fellBack) { opt.fellBack = false; store.saveOptions(); }
   } catch (e) {
     if (me !== run) return;
     const had = session.sets.length; closeCamera(cam); cam.hidden = true;
-    opt.mode = 'touch'; store.saveOptions();
+    opt.mode = 'touch'; opt.fellBack = true; store.saveOptions();
     if (had) { $('stage').disabled = false; startSet(); } else home();
-    return toast(e.name === 'NotAllowedError' ? 'The camera is off here, so I switched to nose tap. You can change this in Settings.'
+    return toast(e.name === 'NotAllowedError' ? 'The camera is off here, so I switched to nose tap.'
       : e.name === 'NotFoundError' ? 'No camera found, so I switched to nose tap.' : 'Face tracking did not load, so I switched to nose tap.');
   }
-  counter = createCounter(); lastFrame = -1;
+  counter = createCounter(); lastFrame = -1; findAt = performance.now();
   say('Get into position', 'Arms straight, face over the phone. Hold still for a second.');
   requestAnimationFrame(t => watch(t, me));
+}
+
+// The face cannot be found, often because the room is dark. Taps count for this workout only; the setting stays on camera.
+function useTaps() {
+  run++; tapNow = true; closeCamera(cam); cam.hidden = true; $('stage').disabled = false; startSet();
 }
 
 function watch(now, me) {
   if (me !== run) return;
   requestAnimationFrame(t => watch(t, me));
+  if (phase === 'find' && now - findAt > 10000 && $('offer').hidden) offer('Use nose tap instead', useTaps);
   if (cam.readyState < 2 || cam.currentTime === lastFrame) return;
   lastFrame = cam.currentTime;
   let r;
@@ -103,14 +121,14 @@ function endSet(idle = 0) {
   run++; $('stage').disabled = false; block.press(0);
   if (!reps) { if (session.sets.length) return rest(); return home(); }
   session.sets.push({ reps, secs: Math.max(1, Math.round((Date.now() - setAt - idle) / 1000)), rest: 0 });
-  store.put(session); restAt = Date.now(); rest();
+  reps = 0; restAt = Date.now(); store.put(session); draft(); rest();
 }
 
 // Rest: the finished set drops to the floor as a layer and the block swells back up as you recover.
 function rest() {
   phase = 'rest'; show('finish', 'fix'); cam.hidden = true; closeCamera(cam);
   const next = session.sets.length + 1, len = Number(opt.rest); let rang = false;
-  $('stage').setAttribute('aria-label', `Start set ${next}`);
+  $('stage').setAttribute('aria-label', `Tap to start set ${next}`);
   block.layers(session.sets); block.colour(next - 1); block.jump(1); block.label(`Tap to start set ${next}`);
   const tick = () => {
     const left = Math.max(0, Math.ceil(len - (Date.now() - restAt) / 1000));
@@ -135,7 +153,7 @@ const go = h => { location.hash = h; };
 
 // Nose tap: pressing the block is going down, letting go is coming up.
 let downAt = 0, lastTap = 0;
-$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && opt.mode === 'touch' && !downAt) { downAt = Date.now(); block.press(1, 900); } });
+$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && touch() && !downAt) { downAt = Date.now(); block.press(1, 900); } });
 const lift = () => {
   if (phase === 'home') block.press(0);
   if (!downAt) return; downAt = 0; block.press(0);
@@ -144,12 +162,12 @@ const lift = () => {
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 $('stage').addEventListener('click', e => {
   if (phase === 'home' || phase === 'rest') return startSet();
-  if (phase === 'work' && opt.mode === 'touch' && e.detail === 0) counted(reps + 1); // keyboard
+  if (phase === 'work' && touch() && e.detail === 0) counted(reps + 1); // keyboard
 });
 $('stage').addEventListener('contextmenu', e => e.preventDefault());
 $('end').onclick = () => endSet();
 $('cancel').onclick = () => { reps = 0; endSet(); };
-$('finish').onclick = () => { const n = total(session); home(); go('#history'); toast(`Saved ${count(n, 'push-up')}`); };
+$('finish').onclick = () => { const n = total(session); store.draft(null); home(); go('#history'); toast(`Saved ${count(n, 'push-up')}`); };
 $('to-history').onclick = () => go('#history');
 $('to-press').onclick = () => go('#press');
 addEventListener('hashchange', route);
@@ -159,7 +177,7 @@ $('to-settings').onclick = () => {
   $('where').textContent = { cloud: 'Your workouts are saved privately in your Claude account. Camera pictures are never saved or sent.', waiting: 'Some workouts are on this device and still waiting to sync. Camera pictures are never saved or sent.', device: 'Your workouts are saved on this device only, so keep a backup. Camera pictures are never saved or sent.', nowhere: 'This browser is blocking storage, so workouts will not be kept.' }[store.where()];
   $('settings').showModal();
 };
-$('settings').addEventListener('change', e => { if (e.target.name) { opt[e.target.name] = e.target.value; store.saveOptions(); } });
+$('settings').addEventListener('change', e => { if (e.target.name) { opt[e.target.name] = e.target.value; if (e.target.name === 'mode') opt.fellBack = false; store.saveOptions(); } });
 $('settings').addEventListener('close', () => { if (phase === 'home') home(); });
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 $('backup').onclick = async () => {

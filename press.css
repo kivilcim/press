@@ -10,6 +10,7 @@ body{margin:0;background:var(--ground);color:var(--ink);font:500 1rem/1.45 Anybo
 h1,h2,p{margin:0;text-wrap:balance}
 h1{font-size:2.4rem;line-height:1.02;font-weight:800;font-stretch:115%}
 h2{font-size:1.25rem;font-weight:750;font-stretch:110%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .small{font-size:.875rem}
 .row{display:flex;align-items:center;gap:8px}
 .wrap{flex-wrap:wrap}
@@ -26,6 +27,7 @@ header>.row:first-child{min-height:52px;margin-bottom:12px}
 #press header{flex:none;min-height:190px}
 #hint{margin-top:6px;max-width:38ch}
 #cam{width:52px;height:52px;margin-inline-start:auto;border-radius:50%;object-fit:cover;transform:scaleX(-1);background:var(--quiet)}
+#offer{margin-top:10px}
 #fix{margin-top:8px}
 #fix-label{font-weight:650}
 #stage{position:relative;flex:1;min-height:0;width:100%;max-width:760px;margin:0 auto;padding:0;border:0;background:none;overflow:visible;user-select:none;-webkit-user-select:none;touch-action:none;contain:layout}
@@ -67,7 +69,8 @@ label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
 .file{position:relative;overflow:hidden}
 .sess{padding:14px 0;border-top:2px solid var(--quiet)}
 .sess p+p{margin-top:4px}
-.sess button{margin-top:10px}
+.sess .row{margin-top:10px}
+.sess .set span{flex:1;font-weight:650}
 #toast{position:fixed;inset:auto 16px calc(20px + env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--ground);font-weight:650;display:flex;gap:14px;align-items:center;z-index:9}
 #toast:empty{visibility:hidden}
 #toast button{min-height:44px;border:0;background:none;text-decoration:underline;font-weight:750}

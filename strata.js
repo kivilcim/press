@@ -6,7 +6,7 @@ const date = k => new Date(k + 'T12:00');
 const fmt = (d, o) => d.toLocaleDateString('en-GB', o);
 export const count = (n, one, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 const mins = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60 ? s % 60 + ' s' : ''}`.trim();
-let month = new Date(), shown = 40;
+let month = new Date(), shown = 40, opened = '';
 month = new Date(month.getFullYear(), month.getMonth(), 1, 12);
 
 function byDay() {
@@ -79,25 +79,47 @@ export function drawHistory() {
   if (days.length > shown) { const b = el('button', 'plain', 'Dig deeper'); b.onclick = () => { shown += 60; drawHistory(); }; $('bedrock').append(b); }
 }
 
+const heading = d => { $('day-h').textContent = `${fmt(date(d.day), { weekday: 'long', day: 'numeric', month: 'long' })}, ${count(d.reps, 'push-up')}`; };
+
+// One row per set with - and +. Each tap saves straight away.
+function correct(box, id) {
+  const rows = store.get(id).sets.map((set, i) => {
+    const row = el('div', 'row set'), text = el('span'), less = el('button', 'round', '−'), more = el('button', 'round', '+');
+    text.setAttribute('role', 'status');
+    less.setAttribute('aria-label', `One fewer in set ${i + 1}`); more.setAttribute('aria-label', `One more in set ${i + 1}`);
+    const draw = () => { text.textContent = `Set ${i + 1}: ${set.reps}`; };
+    const step = n => {
+      const s = store.get(id); if (!s) return;
+      set.reps = s.sets[i].reps = Math.min(999, Math.max(1, set.reps + n)); store.put(s); draw(); heading(byDay().find(x => x.day === s.day));
+    };
+    less.onclick = () => step(-1); more.onclick = () => step(1); draw(); row.append(text, less, more); return row;
+  });
+  box.replaceChildren(...rows); rows[0].querySelector('button').focus();
+}
+
 function openDay(k, removed) {
   const d = byDay().find(x => x.day === k);
   if (!d) return $('day').close();
-  $('day-h').textContent = `${fmt(date(k), { weekday: 'long', day: 'numeric', month: 'long' })}, ${count(d.reps, 'push-up')}`;
+  heading(d);
   $('day-list').replaceChildren(...d.list.map(s => {
     const box = el('div', 'sess'), secs = s.sets.reduce((n, x) => n + x.secs, 0), reps = repsIn(s), del = el('button', 'plain', 'Delete workout');
+    const fix = el('button', 'plain', 'Correct sets'), acts = el('div', 'row wrap'); acts.append(fix, del);
+    fix.onclick = () => correct(box, s.id);
     const rest = s.sets.reduce((n, x) => n + x.rest, 0);
     box.append(el('p', '', `${new Date(s.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}: ${s.sets.map(x => x.reps).join(' + ')}${s.sets.length > 1 ? ' = ' + reps : ''}`),
-      el('p', 'small', `${(secs / reps).toFixed(1)} s per push-up, ${mins(secs)} working${rest ? `, ${mins(rest)} resting` : ''}`), del);
+      el('p', 'small', `${(secs / reps).toFixed(1)} s per push-up, ${mins(secs)} working${rest ? `, ${mins(rest)} resting` : ''}`), acts);
     del.onclick = () => { store.remove(s.id); removed(s); openDay(k, removed); };
     return box;
   }));
-  if (!$('day').open) $('day').showModal();
+  opened = k; if (!$('day').open) $('day').showModal();
 }
 
 export function initHistory(removed) {
   const shift = n => { month.setMonth(month.getMonth() + n); calendar(byDay()); };
   $('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
   for (const id of ['strata', 'days']) $(id).onclick = e => { const b = e.target.closest('[data-day]'); if (b) openDay(b.dataset.day, removed); };
+  // The layers were redrawn if something changed, so put focus back on the same day.
+  $('day').addEventListener('close', () => { if (!$('day').contains(document.activeElement) && document.activeElement !== document.body) return; ($('strata').querySelector(`[data-day="${opened}"]`) || $('to-press')).focus({ preventScroll: true }); });
   let w = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== w && !$('history').hidden) { w = innerWidth; drawHistory(); } });
 }
