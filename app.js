@@ -2,10 +2,10 @@ import { createCounter } from './counter.js';
 import { loadDetector, openCamera, closeCamera, faceSize } from './camera.js';
 import { store, dayKey } from './store.js';
 import { block } from './block.js';
-import { drawHistory, initHistory, streak, today, count } from './strata.js';
+import { drawHistory, dropIn, initHistory, streak, today, count } from './strata.js';
 
 const $ = id => document.getElementById(id), opt = store.options, cam = $('cam');
-let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0, findAt = 0, tapNow = false;
+let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0, findAt = 0, tapNow = false, best = 0, dropping = 0;
 
 const say = (title, hint = '') => { if ($('title').textContent !== title) $('title').textContent = title; if ($('hint').textContent !== hint) $('hint').textContent = hint; };
 const show = (...ids) => { for (const id of ['to-history', 'to-settings', 'end', 'finish', 'cancel', 'fix']) $(id).hidden = !ids.includes(id); $('offer').hidden = true; };
@@ -46,7 +46,7 @@ function home() {
   const open = store.recover();
   if (open) offer(`Resume workout, ${store.get(open.id).sets.reduce((n, x) => n + x.reps, 0)} so far`, () => resume(open));
   else if (opt.fellBack && opt.mode === 'touch') offer('Try the camera again', () => { opt.mode = 'camera'; startSet(); });
-  block.layers([]); block.colour(0); block.press(0); block.number(today()); block.label('today, tap to start');
+  block.layers([]); block.lay(0); block.colour(0); block.press(0); block.number(today()); block.label('today, tap to start');
 }
 
 function resume(open) {
@@ -56,8 +56,11 @@ function resume(open) {
 
 function counted(n) {
   reps = n; draft(); $('spoken').textContent = n; block.number(n); knock(n % 10 ? 180 : 320, n % 10 ? .12 : .3);
-  say(`Set ${session.sets.length + 1}`, '');
+  block.lay(n, best);
+  if (best && n === best + 1) { $('spoken').textContent = `${n}, more than last time`; knock(480, .3); }
+  say(`Set ${session.sets.length + 1}`, lastTime());
 }
+const lastTime = () => !best ? '' : reps > best ? `${count(reps - best, 'more', 'more')} than last time.` : `Last time: ${best}.`;
 
 async function startSet() {
   wakeAudio(); stayAwake(true); clearInterval(ticker);
@@ -65,21 +68,27 @@ async function startSet() {
   session ||= { id: crypto.randomUUID?.() || 's' + Date.now() + Math.random().toString(36).slice(2, 8), at: Date.now(), day: dayKey(new Date()), sets: [] };
   const me = ++run, n = session.sets.length;
   reps = 0; $('spoken').textContent = ''; block.layers(session.sets); block.colour(n); block.press(0); block.number(0); block.label('');
+  best = store.list().find(s => s.id !== session.id)?.sets[n]?.reps || 0; block.lay(0, best);
   if (touch()) {
     phase = 'work'; setAt = Date.now(); show('end'); $('stage').setAttribute('aria-label', 'Tap once for each push-up');
-    return say(`Set ${n + 1}`, 'Touch the block with your nose at the bottom.');
+    return say(`Set ${n + 1}`, `Touch the block with your nose at the bottom. ${lastTime()}`.trim());
   }
   phase = 'find'; show('cancel'); $('stage').disabled = true;
   say('Getting the camera ready', 'The first time takes a few seconds.');
+  // The wait is part of the idea: the block warms up like clay being kneaded.
+  let knead = 0; const warm = () => block.press(knead++ % 2 ? .08 : .42, 40);
+  if (!block.calm.matches) { warm(); ticker = setInterval(warm, 650); }
   try {
     if (!cam.srcObject) await openCamera(cam);
     if (me !== run) return phase === 'home' && closeCamera(cam);
     cam.hidden = false;
     await loadDetector();
     if (me !== run) return;
+    clearInterval(ticker); block.press(0);
     if (opt.fellBack) { opt.fellBack = false; store.saveOptions(); }
   } catch (e) {
     if (me !== run) return;
+    clearInterval(ticker); block.press(0);
     const had = session.sets.length; closeCamera(cam); cam.hidden = true;
     opt.mode = 'touch'; opt.fellBack = true; store.saveOptions();
     if (had) { $('stage').disabled = false; startSet(); } else home();
@@ -105,7 +114,7 @@ function watch(now, me) {
   let r;
   try { r = counter.feed(faceSize(cam, now), now); } catch { return; }
   if (phase === 'find') {
-    if (r.event === 'ready') { phase = 'work'; setAt = Date.now(); show('end'); say(`Set ${session.sets.length + 1}`, 'Go.'); knock(320, .3); }
+    if (r.event === 'ready') { phase = 'work'; setAt = Date.now(); show('end'); say(`Set ${session.sets.length + 1}`, lastTime() || 'Go.'); knock(320, .3); }
     else say(r.lost ? 'Looking for your face' : 'Hold still', r.lost ? 'Arms straight, face over the phone. More light helps.' : 'Finding your top position.');
     return;
   }
@@ -129,7 +138,7 @@ function rest() {
   phase = 'rest'; show('finish', 'fix'); cam.hidden = true; closeCamera(cam);
   const next = session.sets.length + 1, len = Number(opt.rest); let rang = false;
   $('stage').setAttribute('aria-label', `Tap to start set ${next}`);
-  block.layers(session.sets); block.colour(next - 1); block.jump(1); block.label(`Tap to start set ${next}`);
+  block.layers(session.sets); block.lay(0); block.colour(next - 1); block.jump(1); block.label(`Tap to start set ${next}`);
   const tick = () => {
     const left = Math.max(0, Math.ceil(len - (Date.now() - restAt) / 1000));
     block.number(left); block.press(left / len, 30);
@@ -147,7 +156,7 @@ function route() {
   const h = location.hash === '#history';
   if (h && phase !== 'home') home();
   $('history').hidden = !h; $('press').hidden = h;
-  if (h) { drawHistory(); scrollTo(0, 0); } else if (phase === 'home') home();
+  if (h) { drawHistory(); scrollTo(0, 0); if (dropping) { const n = dropping; dropping = 0; dropIn(n, knock, () => toast(`Saved ${count(n, 'push-up')}`)); } } else if (phase === 'home') home();
 }
 const go = h => { location.hash = h; };
 
@@ -167,7 +176,7 @@ $('stage').addEventListener('click', e => {
 $('stage').addEventListener('contextmenu', e => e.preventDefault());
 $('end').onclick = () => endSet();
 $('cancel').onclick = () => { reps = 0; endSet(); };
-$('finish').onclick = () => { const n = total(session); store.draft(null); home(); go('#history'); toast(`Saved ${count(n, 'push-up')}`); };
+$('finish').onclick = () => { const n = total(session); store.draft(null); home(); dropping = n; go('#history'); };
 $('to-history').onclick = () => go('#history');
 $('to-press').onclick = () => go('#press');
 addEventListener('hashchange', route);

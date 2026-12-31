@@ -1,8 +1,8 @@
 // The block: soft matter with a constant-ish volume. level 0 = standing tall, 1 = pressed flat.
 const $ = id => document.getElementById(id);
-const stage = $('stage'), path = $('block'), num = $('num'), tag = $('tag'), floor = $('floor');
+const stage = $('stage'), path = $('block'), num = $('num'), tag = $('tag'), floor = $('floor'), lines = $('lines'), mark = $('mark'), tick = $('tick'), past = $('past');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let target = 0, x = 0, v = 0, stiff = 420, last = 0, W = 0, H = 0, base = 0, dirty = true, wide = null, text = '0', label = '';
+let target = 0, x = 0, v = 0, stiff = 420, then = 0, W = 0, H = 0, base = 0, dirty = true, wide = null, text = '0', label = '', laid = 0, last = 0;
 const mix = (a, b, t) => a + (b - a) * t;
 
 // Digit widths at narrow, normal and wide settings, measured once from the real font.
@@ -33,6 +33,20 @@ function draw() {
   for (let i = 11; i > 0; i--) add(l, mix(t + c, b - 8, i / 12));
   arc(l + c, t + c, c, 2);
   path.setAttribute('d', 'M' + pts.join('L') + 'Z');
+  // Each push-up lays one line in the block. A heavier line marks what you did last time.
+  const full = Math.max(10, last * 1.25, laid * 1.15);
+  const seam = (n, ends) => {
+    const y = b - h * n / full, u = (y - t) / h, k = Math.max(0, t + c - y), cut = c - Math.sqrt(c * c - k * k);
+    const e = l - Math.sin(Math.PI * u) * bulge + cut, sag = Math.max(0, p) * 6 * (1 - u);
+    if (ends) return `M${(e - 14).toFixed(1)} ${y.toFixed(1)}h14M${(W - e).toFixed(1)} ${y.toFixed(1)}h14`;
+    return `M${e.toFixed(1)} ${y.toFixed(1)}Q${W / 2} ${(y + sag * 2 + (n % 3 - 1) * 5).toFixed(1)} ${(W - e).toFixed(1)} ${y.toFixed(1)}`;
+  };
+  let d = ''; for (let i = 1; i <= laid; i++) d += seam(i);
+  lines.setAttribute('d', d);
+  mark.setAttribute('d', last ? seam(last) : '');
+  tick.setAttribute('d', last ? seam(last, true) : '');
+  past.style.opacity = last ? Math.max(0, 1 - p * 5) : 0;
+  past.style.transform = `translate(${W * .87 + 6}px,${b - h * last / full - past.offsetHeight - 2}px)`;
   if (!wide) return;
   const q = Math.min(1, Math.max(0, p)), s = mix(50, 150, q);
   const em = s < 100 ? mix(wide[0], wide[1], (s - 50) / 50) : mix(wide[1], wide[2], (s - 100) / 50);
@@ -46,7 +60,7 @@ function draw() {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.04, (now - last) / 1000); last = now;
+  const dt = Math.min(.04, (now - then) / 1000); then = now;
   if (!dirty && Math.abs(target - x) < .0005 && Math.abs(v) < .001) return;
   const damp = 2 * Math.sqrt(stiff) * (calm.matches || target > x ? 1 : .5);
   for (let i = 0; i < 4; i++) { v += ((target - x) * stiff - v * damp) * dt / 4; x += v * dt / 4; }
@@ -59,6 +73,7 @@ export const block = {
   press(p, k = 420) { target = p; stiff = k; },
   jump(p) { target = x = p; v = 0; dirty = true; },
   number(n) { text = String(n); num.textContent = text; dirty = true; },
+  lay(n, before = 0) { laid = n; last = before; past.textContent = before || ''; dirty = true; },
   label(s) { label = s; tag.textContent = s; dirty = true; },
   colour(i) { stage.style.setProperty('--fill', `var(--p${i % 5})`); },
   layers(sets) {

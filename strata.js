@@ -42,7 +42,7 @@ function layer(d, below) {
     let p = '';
     for (let r = 1; r <= set.reps; r++) p += `M${edge(y - r * step, depth + r, W)}`;
     lines.setAttribute('d', p); lines.style.cssText = 'fill:none;stroke:var(--on);stroke-opacity:.28;stroke-width:1';
-    svg.append(band, lines); depth += set.reps; y = top;
+    const g = document.createElementNS(NS, 'g'); g.append(band, lines); svg.append(g); depth += set.reps; y = top;
   });
   const seam = document.createElementNS(NS, 'path');
   seam.setAttribute('d', `M${edge(H, below, W)}`); seam.style.cssText = 'fill:none;stroke:var(--on);stroke-width:3';
@@ -79,12 +79,58 @@ export function drawHistory() {
   if (days.length > shown) { const b = el('button', 'plain', 'Dig deeper'); b.onclick = () => { shown += 60; drawHistory(); }; $('bedrock').append(b); }
 }
 
+// The Drop: the sets clap together, the slab falls with your number standing on it, and the older rock takes the hit.
+// A tap or a key skips to the end. With reduced motion the layer is simply there.
+let endDrop = () => {};
+export function dropIn(n, knock, done) {
+  endDrop();
+  const slab = $('strata').querySelector('.layer');
+  if (!slab || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+  const H = slab.offsetHeight, vh = innerHeight, h = Math.min(H, vh * .34), svg = slab.querySelector('svg'), lab = slab.querySelector('.lab');
+  const num = el('span', 'drop-num', n); num.setAttribute('aria-hidden', 'true');
+  slab.style.height = h + 'px'; slab.append(num);
+  const digits = String(n).length; num.style.fontSize = Math.min(vh * .24, innerWidth * .8 / (digits * .95)) + 'px';
+  document.body.classList.add('drop'); for (const x of document.querySelectorAll('#history header')) x.inert = true;
+  const at = slab.getBoundingClientRect().top; if (at > vh * .64) scrollTo(0, at - vh * .52);
+  const top = slab.getBoundingClientRect().top, lift = Math.min(-60, vh * .32 - top);
+  const sets = [...svg.querySelectorAll('g')], clap = sets.length > 1 ? 520 : 120, fall = clap + 260, hit = fall + 300, end = hit + 750;
+  const run = [], timers = [];
+  const move = (e, frames, delay, duration, easing = 'linear') => { const a = e.animate(frames, { delay, duration, easing, fill: 'both' }); run.push(a); return a; };
+  sets.forEach((g, i) => move(g, [{ transform: `translateY(${-i * 26}px)` }, { transform: `translateY(${-i * 30}px)`, offset: .55 }, { transform: 'none' }], 0, clap, 'ease-in'));
+  move(slab, [{ transform: `translateY(${lift}px)` }, { transform: `translateY(${lift - 14}px)`, offset: .45, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'none' }], clap, hit - clap);
+  move(svg, [{ transform: 'scale(.76,1)' }, { transform: 'scale(.76,1.06)', offset: hit / end }, { transform: 'scale(1,.72)', offset: (hit + 90) / end }, { transform: 'scale(1,1.07)', offset: (hit + 270) / end }, { transform: 'scale(1,.98)', offset: (hit + 430) / end }, { transform: 'none' }], 0, end);
+  move(num, [{ fontStretch: '50%', transform: 'translateX(-50%) scaleY(1.25)' }, { fontStretch: '50%', transform: 'translateX(-50%) scaleY(1.35)', offset: hit / end }, { fontStretch: '150%', transform: 'translateX(-50%) scaleY(.5)', offset: (hit + 100) / end }, { fontStretch: '110%', transform: 'translateX(-50%) scaleY(1.05)', offset: (hit + 300) / end }, { fontStretch: '120%', transform: 'translateX(-50%) scaleY(1)' }], 0, end);
+  move(num, [{ opacity: 1 }, { opacity: 0 }], end + 350, 200);
+  move(lab, [{ opacity: 0 }, { opacity: 1 }], end - 200, 250);
+  [...document.querySelectorAll('.layer')].slice(1, 9).concat($('bedrock')).forEach((e, i) => {
+    const k = 16 / (1 + i * .45);
+    move(e, [{ transform: 'none' }, { transform: `translateY(${k}px)`, offset: .18 }, { transform: `translateY(${-k * .4}px)`, offset: .5 }, { transform: 'none' }], hit + i * 35, 520, 'ease-out');
+  });
+  run.push(slab.animate([{ transform: 'none' }, { transform: 'translateY(16px)', offset: .18 }, { transform: 'translateY(-6px)', offset: .5 }, { transform: 'none' }], { delay: hit, duration: 520, easing: 'ease-out', composite: 'add' }));
+  if (sets.length > 1) timers.push(setTimeout(() => knock(240, .1), clap));
+  timers.push(setTimeout(() => { knock(62, .45); knock(120, .2); }, hit));
+  const skip = () => endDrop();
+  let over = false;
+  endDrop = () => {
+    if (over) return; over = true;
+    timers.forEach(clearTimeout); run.forEach(a => a.cancel()); num.remove();
+    removeEventListener('pointerdown', skip); removeEventListener('keydown', skip); removeEventListener('hashchange', skip);
+    document.body.classList.remove('drop'); for (const x of document.querySelectorAll('#history header')) x.inert = false;
+    slab.classList.add('grow'); slab.style.height = H + 'px'; done();
+    // Show the streak again, as long as the new layer stays in view.
+    if (!$('history').hidden && slab.getBoundingClientRect().top + scrollY < innerHeight * .85) scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  addEventListener('pointerdown', skip); addEventListener('keydown', skip); addEventListener('hashchange', skip);
+  Promise.all(run.map(a => a.finished)).then(endDrop, () => {});
+  timers.push(setTimeout(endDrop, end + 1500)); // never leave the page stuck
+}
+
 const heading = d => { $('day-h').textContent = `${fmt(date(d.day), { weekday: 'long', day: 'numeric', month: 'long' })}, ${count(d.reps, 'push-up')}`; };
 
 // One row per set with - and +. Each tap saves straight away.
 function correct(box, id) {
   const rows = store.get(id).sets.map((set, i) => {
-    const row = el('div', 'row set'), text = el('span'), less = el('button', 'round', '−'), more = el('button', 'round', '+');
+    const row = el('div', 'row set'), text = el('span'), less = el('button', 'round less'), more = el('button', 'round more');
     text.setAttribute('role', 'status');
     less.setAttribute('aria-label', `One fewer in set ${i + 1}`); more.setAttribute('aria-label', `One more in set ${i + 1}`);
     const draw = () => { text.textContent = `Set ${i + 1}: ${set.reps}`; };

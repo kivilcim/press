@@ -32,12 +32,13 @@
     <button id="offer" class="plain solid" hidden></button>
     <div id="fix" class="row" hidden>
       <span id="fix-label"></span>
-      <button id="minus" class="round" aria-label="One fewer">−</button>
-      <button id="plus" class="round" aria-label="One more">+</button>
+      <button id="minus" class="round less" aria-label="One fewer"></button>
+      <button id="plus" class="round more" aria-label="One more"></button>
     </div>
   </header>
   <button id="stage" aria-label="Start workout">
-    <svg id="shape" aria-hidden="true"><path id="block"/></svg>
+    <svg id="shape" aria-hidden="true"><path id="block"/><path id="lines"/><path id="mark"/><path id="tick"/></svg>
+    <span id="past" aria-hidden="true"></span>
     <span id="num" aria-hidden="true">0</span>
     <span id="tag" aria-hidden="true"></span>
     <span id="floor" aria-hidden="true"></span>
