@@ -14,7 +14,7 @@ Everything else stays quiet.
 
 ## How the idea shows up
 - **Type:** Anybody. The number is tall and narrow at the top of a push-up, then wide and flat at the bottom.
-- **Colour:** wet clay pink, oxblood, and one mineral pigment for each set. All colours are OKLCH variables at the top of `press.css`.
+- **Colour:** wet clay pink, oxblood, and one mineral pigment for each set. Pigments only ever mean sets, so the calendar fills with ink. All colours are OKLCH variables at the top of `press.css`.
 - **Lines:** one line is one push-up, in the block and in the rock.
 - **Loading:** the block is kneaded, like clay warming up.
 - **Sound:** a knock for a push-up, a higher one every tenth, a deep thud when the slab lands.
