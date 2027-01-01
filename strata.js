@@ -148,7 +148,8 @@ function openDay(k, removed) {
   if (!d) return $('day').close();
   heading(d);
   $('day-list').replaceChildren(...d.list.map(s => {
-    const box = el('div', 'sess'), secs = s.sets.reduce((n, x) => n + x.secs, 0), reps = repsIn(s), del = el('button', 'plain', 'Delete workout');
+    const box = el('div', 'sess'), secs = s.sets.reduce((n, x) => n + x.secs, 0), reps = repsIn(s), del = el('button', 'plain', 'Delete');
+    del.setAttribute('aria-label', 'Delete workout'); // the short word keeps both buttons on one line
     const fix = el('button', 'plain', 'Correct sets'), acts = el('div', 'row wrap'); acts.append(fix, del);
     fix.onclick = () => correct(box, s.id);
     const rest = s.sets.reduce((n, x) => n + x.rest, 0);

@@ -99,3 +99,4 @@ label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
 #toast:empty{visibility:hidden}
 #toast button{min-height:44px;border:0;background:none;text-decoration:underline;font-weight:750}
 @media(max-height:560px){#press header{min-height:0}h1{font-size:1.7rem}}
+@media(max-width:340px){.sess .plain{padding-inline:12px}}
