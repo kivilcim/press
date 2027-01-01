@@ -74,7 +74,7 @@ export function drawHistory() {
   $('totals').textContent = days.length ? `${count(total, 'push-up')} over ${count(days.length, 'day')}. Best day: ${Math.max(...days.map(d => d.reps)).toLocaleString('en-GB')}.` : 'Each push-up lays down one line. Do a set and the first layer appears here.';
   calendar(days);
   let below = total;
-  $('strata').replaceChildren(...days.slice(0, shown).map(d => layer(d, below -= d.reps)));
+  $('strata').replaceChildren(...days.slice(0, shown).map((d, i) => { const b = layer(d, below -= d.reps); b.style.setProperty('--i', Math.min(i, 12)); return b; }));
   $('bedrock').textContent = !days.length ? '' : days.length > shown ? '' : `Bedrock: you started on ${fmt(date(days.at(-1).day), { day: 'numeric', month: 'long', year: 'numeric' })}.`;
   if (days.length > shown) { const b = el('button', 'plain', 'Dig deeper'); b.onclick = () => { shown += 60; drawHistory(); }; $('bedrock').append(b); }
 }

@@ -2,6 +2,9 @@
 const $ = id => document.getElementById(id);
 const stage = $('stage'), path = $('block'), num = $('num'), tag = $('tag'), floor = $('floor'), lines = $('lines'), mark = $('mark'), tick = $('tick'), past = $('past');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Grit that breaks off the block when it hits the floor.
+const dust = document.createElement('canvas'); dust.id = 'dust'; dust.setAttribute('aria-hidden', 'true'); stage.insertBefore(dust, num);
+const grit = dust.getContext('2d'); let bits = [], hue = 0, foot = [0, 0, 0], had = 0;
 let target = 0, x = 0, v = 0, stiff = 420, then = 0, W = 0, H = 0, base = 0, dirty = true, wide = null, text = '0', label = '', laid = 0, last = 0;
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -13,7 +16,25 @@ function measure() {
   wide = [50, 100, 150].map(s => { m.style.fontStretch = s + '%'; return m.getBoundingClientRect().width / 1000; });
   m.remove(); dirty = true;
 }
-function resize() { W = stage.clientWidth; H = stage.clientHeight; base = floor.offsetHeight; dirty = true; }
+function resize() {
+  W = stage.clientWidth; H = stage.clientHeight; base = floor.offsetHeight; dirty = true;
+  const d = devicePixelRatio || 1; dust.width = Math.round(W * d); dust.height = Math.round(H * d); grit.setTransform(d, 0, 0, d, 0, 0);
+}
+
+function dustStep(dt) {
+  const fl = H - base;
+  grit.clearRect(0, 0, W, H);
+  bits = bits.filter(q => (q.life -= dt * .9) > 0);
+  for (const q of bits) {
+    q.vy += 2200 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.spin * dt;
+    if (q.y > fl - q.s / 2) { q.y = fl - q.s / 2; q.vy *= -.32; q.vx *= .6; q.spin *= .5; }
+    grit.globalAlpha = Math.min(1, q.life * 2); grit.fillStyle = q.c;
+    grit.save(); grit.translate(q.x, q.y); grit.rotate(q.a);
+    grit.beginPath(); grit.moveTo(-q.s / 2, q.s / 3); grit.lineTo(0, -q.s / 2); grit.lineTo(q.s / 2, q.s / 4); grit.lineTo(q.s / 6, q.s / 2); grit.closePath(); grit.fill();
+    grit.restore();
+  }
+  grit.globalAlpha = 1;
+}
 
 function draw() {
   const room = H - base, p = x;
@@ -33,6 +54,7 @@ function draw() {
   for (let i = 11; i > 0; i--) add(l, mix(t + c, b - 8, i / 12));
   arc(l + c, t + c, c, 2);
   path.setAttribute('d', 'M' + pts.join('L') + 'Z');
+  foot = [l, r, b];
   // Each push-up lays one line in the block. A heavier line marks what you did last time.
   const full = Math.max(10, last * 1.25, laid * 1.15);
   const seam = (n, ends) => {
@@ -61,6 +83,7 @@ function draw() {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.04, (now - then) / 1000); then = now;
+  if (bits.length) dustStep(dt);
   if (!dirty && Math.abs(target - x) < .0005 && Math.abs(v) < .001) return;
   const damp = 2 * Math.sqrt(stiff) * (calm.matches || target > x ? 1 : .5);
   for (let i = 0; i < 4; i++) { v += ((target - x) * stiff - v * damp) * dt / 4; x += v * dt / 4; }
@@ -75,14 +98,38 @@ export const block = {
   number(n) { text = String(n); num.textContent = text; dirty = true; },
   lay(n, before = 0) { laid = n; last = before; past.textContent = before || ''; dirty = true; },
   label(s) { label = s; tag.textContent = s; dirty = true; },
-  colour(i) { stage.style.setProperty('--fill', `var(--p${i % 5})`); },
+  colour(i) { hue = i; stage.style.setProperty('--fill', `var(--p${i % 5})`); },
+  // Chips of the block's own colour, with a few dark ones, thrown off both bottom corners.
+  crumble(power = 1) {
+    if (calm.matches || !W) return;
+    const [l, r, b] = foot, css = getComputedStyle(document.documentElement), k = Math.sqrt(power);
+    const cols = [css.getPropertyValue('--p' + hue % 5).trim(), css.getPropertyValue('--on').trim()];
+    for (let i = 0, n = Math.round(14 * power); i < n; i++) {
+      const side = i % 2 ? 1 : -1;
+      bits.push({ x: (side > 0 ? r : l) + side * 4, y: b - Math.random() * 18, vx: side * (120 + Math.random() * 380) * k, vy: -(160 + Math.random() * 420) * k,
+        s: 3 + Math.random() * 6, a: Math.random() * 6, spin: (Math.random() - .5) * 14, c: cols[Math.random() < .25 ? 1 : 0], life: 1 });
+    }
+    if (bits.length > 260) bits.splice(0, bits.length - 260);
+  },
+  thud(k = 1) {
+    if (calm.matches || !stage.animate) return;
+    stage.animate([{ transform: 'none' }, { transform: `translateY(${4 * k}px)` }, { transform: `translateY(${-1.5 * k}px)` }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+  },
   layers(sets) {
+    const grew = sets.length > had; had = sets.length;
     floor.replaceChildren(...sets.map((s, i) => {
       const e = document.createElement('i');
       e.style.cssText = `height:${Math.max(8, Math.min(26, s.reps * 1.2))}px;background:var(--p${i % 5})`;
       return e;
     }));
     resize();
+    // A finished set drops onto the pile and compacts.
+    const top = floor.lastElementChild;
+    if (grew && top && !calm.matches && top.animate) {
+      top.animate([{ transform: 'translateY(-160px) scaleY(2.4)', opacity: 0 }, { transform: 'translateY(0) scaleY(1.5)', opacity: 1, offset: .6 }, { transform: 'scaleY(.8)', offset: .8 }, { transform: 'none' }],
+        { duration: 560, easing: 'cubic-bezier(.4,0,.2,1)' });
+      setTimeout(() => block.thud(1.6), 340);
+    }
   },
 };
 new ResizeObserver(resize).observe(stage);

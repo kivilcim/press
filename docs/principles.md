@@ -16,9 +16,10 @@ Everything else stays quiet.
 - **Type:** Anybody. The number is tall and narrow at the top of a push-up, then wide and flat at the bottom.
 - **Colour:** wet clay pink, oxblood, and one mineral pigment for each set. Pigments only ever mean sets, so the calendar fills with ink. All colours are OKLCH variables at the top of `press.css`.
 - **Lines:** one line is one push-up, in the block and in the rock.
+- **Dust:** chips of the block's own colour break off when it hits the floor, with a bigger burst every tenth push-up. Finished sets drop onto the pile, and layers settle when History opens. None of it plays with reduced motion.
 - **Loading:** the block is kneaded, like clay warming up.
 - **Sound:** a knock for a push-up, a higher one every tenth, a deep thud when the slab lands.
-- **Icons:** none beyond minus, plus and arrows. Words are clearer.
+- **Icons:** always beside a word, never instead of one: rock layers for History, sliders for Settings, an arrow for going back. Minus, plus and the month arrows stand alone.
 
 ## Principles
 1. **Never lose a push-up.** Close the app at any moment: is the count still there?

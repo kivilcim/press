@@ -36,7 +36,7 @@ async function stayAwake(on) {
 }
 
 // Safari and the Home Screen app keep separate histories, so ask for the icon first.
-const inTab = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+const inTab = !self.claude && /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
 
 function home() {
   phase = 'home'; run++; clearInterval(ticker); closeCamera(cam); cam.hidden = true; stayAwake(false); session = null; tapNow = false;
@@ -56,6 +56,8 @@ function resume(open) {
 
 function counted(n) {
   reps = n; draft(); $('spoken').textContent = n; block.number(n); knock(n % 10 ? 180 : 320, n % 10 ? .12 : .3);
+  try { navigator.vibrate?.(n % 10 ? 18 : [30, 40, 70]); } catch {}
+  if (n % 10 === 0) { block.crumble(2.6); block.thud(2); }
   block.lay(n, best);
   if (best && n === best + 1) { $('spoken').textContent = `${n}, more than last time`; knock(480, .3); }
   say(`Set ${session.sets.length + 1}`, lastTime());
@@ -119,6 +121,7 @@ function watch(now, me) {
     return;
   }
   block.press(r.p, 620);
+  if (r.event === 'down') { block.crumble(.8); block.thud(); }
   if (r.event === 'rep') { counted(r.reps); nudge = 0; }
   else if (r.event === 'shallow') { nudge = now; say(`Set ${session.sets.length + 1}`, 'Go lower for that one to count.'); }
   else if (r.lostFor > 1500 && r.state === 'up') say('I lost your face', reps ? 'Stay away and this set ends by itself.' : 'Bring your face back over the phone.');
@@ -156,13 +159,14 @@ function route() {
   const h = location.hash === '#history';
   if (h && phase !== 'home') home();
   $('history').hidden = !h; $('press').hidden = h;
-  if (h) { drawHistory(); scrollTo(0, 0); if (dropping) { const n = dropping; dropping = 0; dropIn(n, knock, () => toast(`Saved ${count(n, 'push-up')}`)); } } else if (phase === 'home') home();
+  // The layers settle into place, unless The Drop is about to play.
+  if (h) { $('strata').classList.toggle('fresh', !dropping); setTimeout(() => $('strata').classList.remove('fresh'), 1600); drawHistory(); scrollTo(0, 0); if (dropping) { const n = dropping; dropping = 0; dropIn(n, knock, () => toast(`Saved ${count(n, 'push-up')}`)); } } else if (phase === 'home') home();
 }
 const go = h => { location.hash = h; };
 
 // Nose tap: pressing the block is going down, letting go is coming up.
 let downAt = 0, lastTap = 0;
-$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && touch() && !downAt) { downAt = Date.now(); block.press(1, 900); } });
+$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && touch() && !downAt) { downAt = Date.now(); block.press(1, 900); setTimeout(() => { block.crumble(.8); block.thud(); }, 90); } });
 const lift = () => {
   if (phase === 'home') block.press(0);
   if (!downAt) return; downAt = 0; block.press(0);
@@ -211,5 +215,8 @@ route();
 if (!block.calm.matches && phase === 'home') { setTimeout(() => phase === 'home' && block.press(1), 500); setTimeout(() => phase === 'home' && block.press(0), 1000); }
 if (opt.mode === 'camera') setTimeout(() => loadDetector().catch(() => {}), 1800);
 
-navigator.storage?.persist?.().catch(() => {});
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+// Inside Claude there is no Home Screen app, so offline storage only applies on the web.
+if (!self.claude) {
+  navigator.storage?.persist?.().catch(() => {});
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
+}
