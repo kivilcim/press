@@ -16,15 +16,17 @@ h2{font-size:1.25rem;font-weight:750;font-stretch:110%}
 .row{display:flex;align-items:center;gap:8px}
 .wrap{flex-wrap:wrap}
 button,.file{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
-.plain{min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:var(--quiet);font-weight:650;display:inline-flex;align-items:center}
+/* Anybody leaves twice as much room under its letters as above its capitals, so centred text sits high. --drop moves it down to the true centre. Line heights here are whole pixels, so every label rounds the same way. */
+:root{--drop:.06em}
+.plain,fieldset label{display:inline-block;vertical-align:baseline;min-height:44px;padding:calc((44px - 1.5em) / 2 + var(--drop)) 16px calc((44px - 1.5em) / 2 - var(--drop));border:0;border-radius:12px;background:var(--quiet);font-weight:650;line-height:1.5;text-align:center;cursor:pointer}
 .solid{background:var(--ink);color:var(--ground)}
-.plain{display:inline-block;vertical-align:baseline;line-height:1.45;padding-block:calc((44px - 1.45em) / 2);text-align:center}
 .row:has(>.plain){align-items:baseline}
 #cam{align-self:center}
-.ico{display:inline-block;width:1.25em;height:1.25em;margin-block:-.25em;margin-inline:0 .45em;vertical-align:baseline;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico{display:inline-block;width:1.25em;height:1.25em;margin-block:-.2875em;margin-inline:0 .45em;vertical-align:baseline;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .round{width:56px;height:56px;flex:none;border:0;border-radius:50%;padding:0;background:var(--quiet);font-size:2.5rem;font-weight:800;line-height:1}
 .less,.more{--bar:linear-gradient(currentColor 0 0) center/24px 5px no-repeat;background:var(--bar),var(--quiet)}
 .more{background:var(--bar),linear-gradient(currentColor 0 0) center/5px 24px no-repeat,var(--quiet)}
+#prev,#next{padding-bottom:1px}
 .round:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 header{padding:calc(12px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));max-width:640px;width:100%;margin-inline:auto}
@@ -71,7 +73,7 @@ header>.row:first-child{min-height:52px;margin-bottom:12px}
 #strata{position:relative}
 .layer{position:relative;display:block;width:100%;border:0;padding:0;background:none;text-align:start;color:var(--on)}
 .layer svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.layer .lab{position:absolute;inset-inline-start:max(20px,calc(50vw - 300px));top:50%;translate:0 -50%;padding:4px 12px;border-radius:10px;background:var(--on);color:var(--pale);font-weight:650;font-size:.9375rem}
+.layer .lab{position:absolute;inset-inline-start:max(20px,calc(50vw - 300px));top:50%;translate:0 -50%;padding:calc(4px + var(--drop)) 12px calc(4px - var(--drop));border-radius:10px;background:var(--on);color:var(--pale);font-weight:650;font-size:.9375rem;line-height:22px}
 .layer:focus-visible{outline-offset:-4px;z-index:2}
 #history header{transition:opacity .3s}
 .drop header{opacity:0}
@@ -81,12 +83,14 @@ header>.row:first-child{min-height:52px;margin-bottom:12px}
 .drop-num{position:absolute;left:50%;bottom:100%;translate:0 4px;transform-origin:50% 100%;color:var(--ink);font-weight:850;line-height:.82;font-variant-numeric:tabular-nums;pointer-events:none}
 #bedrock{padding:28px 20px 0;max-width:640px;margin-inline:auto}
 
-dialog{border:0;border-radius:24px;padding:24px;width:min(440px,calc(100vw - 32px));max-height:86dvh;overflow:auto;background:var(--ground);color:var(--ink)}
+dialog{line-height:1.5;border:0;border-radius:24px;padding:24px;width:min(440px,calc(100vw - 32px));max-height:86dvh;overflow:auto;background:var(--ground);color:var(--ink)}
+/* Centred on a whole pixel, or the browser nudges the labels inside. */
+@supports(translate:0 round(-50%,1px)){dialog{top:round(50dvh,1px);bottom:auto;margin-block:0;translate:0 round(-50%,1px)}}
 dialog::backdrop{background:var(--veil)}
 dialog>*+*{margin-top:16px}
 fieldset{border:0;padding:0;margin-inline:0;display:flex;flex-wrap:wrap;gap:6px}
 legend{padding:0;margin-bottom:6px;font-weight:700}
-fieldset label{position:relative;min-height:44px;padding:8px 14px;border-radius:12px;background:var(--quiet);display:inline-flex;align-items:center;font-weight:650;cursor:pointer}
+fieldset label{position:relative;padding-inline:14px}
 fieldset input,.file input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 fieldset label:has(:checked){background:var(--ink);color:var(--ground)}
 label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
@@ -95,7 +99,7 @@ label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
 .sess p+p{margin-top:4px}
 .sess .row{margin-top:10px}
 .sess .set span{flex:1;font-weight:650}
-#toast{position:fixed;inset:auto 16px calc(20px + env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--ground);font-weight:650;display:flex;gap:14px;align-items:center;z-index:9}
+#toast{position:fixed;inset:auto 16px calc(20px + env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100vw - 32px);padding:calc(10px + var(--drop)) 18px calc(10px - var(--drop));border-radius:14px;background:var(--ink);color:var(--ground);font-weight:650;display:flex;gap:14px;align-items:center;z-index:9}
 #toast:empty{visibility:hidden}
 #toast button{min-height:44px;border:0;background:none;text-decoration:underline;font-weight:750}
 @media(max-height:560px){#press header{min-height:0}h1{font-size:1.7rem}}
