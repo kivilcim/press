@@ -24,9 +24,11 @@ function resize() {
 function dustStep(dt) {
   const fl = H - base;
   grit.clearRect(0, 0, W, H);
-  bits = bits.filter(q => (q.life -= dt * .9) > 0);
+  bits = bits.filter(q => (q.life -= dt * .45) > 0);
   for (const q of bits) {
     q.vy += 2200 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.spin * dt;
+    // The flat block nearly fills the screen, so chips bounce off the edges instead of leaving.
+    if (q.x < q.s / 2 || q.x > W - q.s / 2) { q.x = Math.min(W - q.s / 2, Math.max(q.s / 2, q.x)); q.vx *= -.6; }
     if (q.y > fl - q.s / 2) { q.y = fl - q.s / 2; q.vy *= -.32; q.vx *= .6; q.spin *= .5; }
     grit.globalAlpha = Math.min(1, q.life * 2); grit.fillStyle = q.c;
     grit.save(); grit.translate(q.x, q.y); grit.rotate(q.a);
@@ -99,15 +101,15 @@ export const block = {
   lay(n, before = 0) { laid = n; last = before; past.textContent = before || ''; dirty = true; },
   label(s) { label = s; tag.textContent = s; dirty = true; },
   colour(i) { hue = i; stage.style.setProperty('--fill', `var(--p${i % 5})`); },
-  // Chips of the block's own colour, with a few dark ones, thrown off both bottom corners.
+  // Chips of the block's own colour, with a few dark ones, thrown up from both bottom corners into the space above the block.
   crumble(power = 1) {
     if (calm.matches || !W) return;
-    const [l, r, b] = foot, css = getComputedStyle(document.documentElement), k = Math.sqrt(power);
+    const [l, r, b] = foot, css = getComputedStyle(document.documentElement), k = Math.min(1.25, Math.sqrt(power));
     const cols = [css.getPropertyValue('--p' + hue % 5).trim(), css.getPropertyValue('--on').trim()];
-    for (let i = 0, n = Math.round(14 * power); i < n; i++) {
+    for (let i = 0, n = Math.round(18 * power); i < n; i++) {
       const side = i % 2 ? 1 : -1;
-      bits.push({ x: (side > 0 ? r : l) + side * 4, y: b - Math.random() * 18, vx: side * (120 + Math.random() * 380) * k, vy: -(160 + Math.random() * 420) * k,
-        s: 3 + Math.random() * 6, a: Math.random() * 6, spin: (Math.random() - .5) * 14, c: cols[Math.random() < .25 ? 1 : 0], life: 1 });
+      bits.push({ x: (side > 0 ? r : l) + side * 4, y: b - Math.random() * 18, vx: side * (120 + Math.random() * 380) * k, vy: -(450 + Math.random() * 750) * k,
+        s: 8 + Math.random() * 12, a: Math.random() * 6, spin: (Math.random() - .5) * 14, c: cols[Math.random() < .35 ? 1 : 0], life: 1 });
     }
     if (bits.length > 260) bits.splice(0, bits.length - 260);
   },
