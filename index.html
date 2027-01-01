@@ -66,8 +66,8 @@
 <dialog id="settings" aria-labelledby="set-h">
   <h2 id="set-h">Settings</h2>
   <fieldset><legend>Count with</legend>
-    <label><input type="radio" name="mode" value="camera"> Camera</label>
-    <label><input type="radio" name="mode" value="touch"> Nose tap</label>
+    <label><input type="radio" name="mode" value="camera"> <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h3l2-3h4l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</label>
+    <label><input type="radio" name="mode" value="touch"> <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3c-1 5-6 7.5-6 10.5 0 1.8 1.4 2.5 3 2.5h4"/><path d="M4 21h16"/></svg>Nose tap</label>
   </fieldset>
   <p class="small">Nose tap needs no camera: touch the block with your nose or chin at the bottom of each push-up.</p>
   <fieldset><legend>Rest between sets</legend>
@@ -77,12 +77,12 @@
     <label><input type="radio" name="rest" value="120"> 2 min</label>
   </fieldset>
   <fieldset><legend>Sound on each push-up</legend>
-    <label><input type="radio" name="sound" value="on"> On</label>
-    <label><input type="radio" name="sound" value="off"> Off</label>
+    <label><input type="radio" name="sound" value="on"> <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L7 9H3v6h4l4 4Z"/><path d="M15 9a4.2 4.2 0 0 1 0 6M18 6a8.5 8.5 0 0 1 0 12"/></svg>On</label>
+    <label><input type="radio" name="sound" value="off"> <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L7 9H3v6h4l4 4Z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>Off</label>
   </fieldset>
   <div class="row wrap">
-    <button id="backup" class="plain">Save a backup</button>
-    <label class="plain file">Restore a backup<input id="restore" type="file" accept=".json,application/json"></label>
+    <button id="backup" class="plain"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4 16v4h16v-4"/></svg>Save a backup</button>
+    <label class="plain file"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/></svg>Restore a backup<input id="restore" type="file" accept=".json,application/json"></label>
   </div>
   <p class="small" id="where"></p>
   <button class="plain solid" data-close>Done</button>

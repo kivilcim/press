@@ -19,7 +19,7 @@ Everything else stays quiet.
 - **Dust:** chips of the block's own colour break off when it hits the floor, with a bigger burst every tenth push-up. Finished sets drop onto the pile, and layers settle when History opens. None of it plays with reduced motion.
 - **Loading:** the block is kneaded, like clay warming up.
 - **Sound:** a knock for a push-up, a higher one every tenth, a deep thud when the slab lands.
-- **Icons:** always beside a word, never instead of one: rock layers for History, sliders for Settings, an arrow for going back. Minus, plus and the month arrows stand alone.
+- **Icons:** always beside a word, never instead of one: rock layers for History, sliders for Settings, an arrow for going back, and the choices in Settings. Rest times are already short, so they have none. Minus, plus and the month arrows stand alone.
 
 ## Principles
 1. **Never lose a push-up.** Close the app at any moment: is the count still there?
