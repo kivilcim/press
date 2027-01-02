@@ -1,6 +1,6 @@
 // Keeps Press working offline. Large vendor files come from the cache; the rest is fetched fresh when online.
-const CACHE = 'press-1';
-const FILES = ['./', 'index.html', 'press.css', 'app.js', 'block.js', 'strata.js', 'store.js', 'camera.js', 'counter.js', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png', 'icons/512.png',
+const CACHE = 'press-2';
+const FILES = ['./', 'index.html', 'press.css', 'app.js', 'block.js', 'sound.js', 'strata.js', 'store.js', 'camera.js', 'counter.js', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png', 'icons/512.png',
   'vendor/anybody.woff2', 'vendor/face.bin', 'vendor/vision_bundle.mjs', 'vendor/vision_wasm_internal.js', 'vendor/vision_wasm_internal.wasm'];
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('press-') && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));

@@ -82,7 +82,7 @@ export function drawHistory() {
 // The Drop: the sets clap together, the slab falls with your number standing on it, and the older rock takes the hit.
 // A tap or a key skips to the end. With reduced motion the layer is simply there.
 let endDrop = () => {};
-export function dropIn(n, knock, done) {
+export function dropIn(n, sound, done) {
   endDrop();
   const slab = $('strata').querySelector('.layer');
   if (!slab || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
@@ -107,9 +107,9 @@ export function dropIn(n, knock, done) {
     move(e, [{ transform: 'none' }, { transform: `translateY(${k}px)`, offset: .18 }, { transform: `translateY(${-k * .4}px)`, offset: .5 }, { transform: 'none' }], hit + i * 35, 520, 'ease-out');
   });
   run.push(slab.animate([{ transform: 'none' }, { transform: 'translateY(16px)', offset: .18 }, { transform: 'translateY(-6px)', offset: .5 }, { transform: 'none' }], { delay: hit, duration: 520, easing: 'ease-out', composite: 'add' }));
-  if (sets.length > 1) timers.push(setTimeout(() => knock(240, .1), clap));
-  timers.push(setTimeout(() => { knock(62, .45); knock(120, .2); }, hit));
-  const skip = () => endDrop();
+  // One sound holds the whole fall. Skipping before the slab lands silences it; after that the rubble may run out.
+  const began = performance.now(); sound.play('drop', { sets: sets.length });
+  const skip = () => { if (performance.now() - began < hit) sound.stop(); endDrop(); };
   let over = false;
   endDrop = () => {
     if (over) return; over = true;

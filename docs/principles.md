@@ -18,7 +18,7 @@ Everything else stays quiet.
 - **Lines:** one line is one push-up, in the block and in the rock.
 - **Dust:** chips of the block's own colour break off when it hits the floor, with a bigger burst every tenth push-up. Finished sets drop onto the pile, and layers settle when History opens. None of it plays with reduced motion.
 - **Loading:** the block is kneaded, like clay warming up.
-- **Sound:** a knock for a push-up, a higher one every tenth, a deep thud when the slab lands.
+- **Sound:** Fault line. The rock crackles more with each push-up and breaks on every tenth. Going down crackles and crunches; coming up gives one knock, only if it counted. Finished sets answer from beneath, and The Drop runs down through older days. All of it is calculated in `sound.js`.
 - **Icons:** always beside a word, never instead of one: rock layers for History, sliders for Settings, an arrow for going back, and the choices in Settings. Rest times are already short, so they have none. Minus, plus and the month arrows stand alone.
 
 ## Principles
