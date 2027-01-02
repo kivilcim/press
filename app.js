@@ -2,10 +2,11 @@ import { createCounter } from './counter.js';
 import { loadDetector, openCamera, closeCamera, faceSize } from './camera.js';
 import { store, dayKey } from './store.js';
 import { block } from './block.js';
+import { sound } from './sound.js';
 import { drawHistory, dropIn, initHistory, streak, today, count } from './strata.js';
 
 const $ = id => document.getElementById(id), opt = store.options, cam = $('cam');
-let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0, findAt = 0, tapNow = false, best = 0, dropping = 0;
+let phase = 'home', session = null, counter = null, reps = 0, setAt = 0, restAt = 0, run = 0, lastFrame = -1, ticker = 0, lock = null, nudge = 0, findAt = 0, tapNow = false, best = 0, dropping = 0, leaning = false;
 
 const say = (title, hint = '') => { if ($('title').textContent !== title) $('title').textContent = title; if ($('hint').textContent !== hint) $('hint').textContent = hint; };
 const show = (...ids) => { for (const id of ['to-history', 'to-settings', 'end', 'finish', 'cancel', 'fix']) $(id).hidden = !ids.includes(id); $('offer').hidden = true; };
@@ -21,16 +22,7 @@ function toast(text, action, act) {
   toastTimer = setTimeout(() => $('toast').replaceChildren(), action ? 8000 : 4000);
 }
 
-// Sound: a short knock per push-up, higher every tenth.
-let audio;
-function wakeAudio() { try { audio ||= new (self.AudioContext || self.webkitAudioContext)(); audio.resume(); } catch { audio = null; } }
-function knock(freq = 180, len = .12) {
-  if (!audio || opt.sound === 'off') return;
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
-  o.type = 'triangle'; o.frequency.setValueAtTime(freq * 1.6, t); o.frequency.exponentialRampToValueAtTime(freq, t + len);
-  g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
-}
+sound.when(() => opt.sound !== 'off');
 async function stayAwake(on) {
   try { if (on) lock ||= await navigator.wakeLock.request('screen'); else { await lock?.release(); lock = null; } } catch { lock = null; }
 }
@@ -51,26 +43,29 @@ function home() {
 
 function resume(open) {
   session = store.get(open.id); if (!session) return home();
-  wakeAudio(); stayAwake(true); restAt = open.t; rest();
+  sound.wake(); stayAwake(true); restAt = open.t; rest();
 }
 
 function counted(n) {
-  reps = n; draft(); $('spoken').textContent = n; block.number(n); knock(n % 10 ? 180 : 320, n % 10 ? .12 : .3);
+  reps = n; draft(); $('spoken').textContent = n; block.number(n); sound.play(n % 10 ? 'count' : 'tenth'); soundsFor(n + 1);
   try { navigator.vibrate?.(n % 10 ? 18 : [30, 40, 70]); } catch {}
   if (n % 10 === 0) { block.crumble(2.6); block.thud(2); }
   block.lay(n, best);
-  if (best && n === best + 1) { $('spoken').textContent = `${n}, more than last time`; knock(480, .3); }
+  if (best && n === best + 1) { $('spoken').textContent = `${n}, more than last time`; sound.play('past', null, .12); }
   say(`Set ${session.sets.length + 1}`, lastTime());
 }
+const beneath = n => ({ n, sets: session.sets.length });
+const soundsFor = n => sound.ahead(['down', beneath(n)], ['hit', beneath(n)], [n % 10 ? 'count' : 'tenth']);
 const lastTime = () => !best ? '' : reps > best ? `${count(reps - best, 'more', 'more')} than last time.` : `Last time: ${best}.`;
 
 async function startSet() {
-  wakeAudio(); stayAwake(true); clearInterval(ticker);
+  sound.wake(); stayAwake(true); clearInterval(ticker);
   if (phase === 'rest') { session.sets.at(-1).rest = Math.round((Date.now() - restAt) / 1000); store.put(session); }
   session ||= { id: crypto.randomUUID?.() || 's' + Date.now() + Math.random().toString(36).slice(2, 8), at: Date.now(), day: dayKey(new Date()), sets: [] };
   const me = ++run, n = session.sets.length;
   reps = 0; $('spoken').textContent = ''; block.layers(session.sets); block.colour(n); block.press(0); block.number(0); block.label('');
   best = store.list().find(s => s.id !== session.id)?.sets[n]?.reps || 0; block.lay(0, best);
+  leaning = false; soundsFor(1);
   if (touch()) {
     phase = 'work'; setAt = Date.now(); show('end'); $('stage').setAttribute('aria-label', 'Tap once for each push-up');
     return say(`Set ${n + 1}`, `Touch the block with your nose at the bottom. ${lastTime()}`.trim());
@@ -116,14 +111,16 @@ function watch(now, me) {
   let r;
   try { r = counter.feed(faceSize(cam, now), now); } catch { return; }
   if (phase === 'find') {
-    if (r.event === 'ready') { phase = 'work'; setAt = Date.now(); show('end'); say(`Set ${session.sets.length + 1}`, lastTime() || 'Go.'); knock(320, .3); }
+    if (r.event === 'ready') { phase = 'work'; setAt = Date.now(); show('end'); say(`Set ${session.sets.length + 1}`, lastTime() || 'Go.'); sound.play('ready'); }
     else say(r.lost ? 'Looking for your face' : 'Hold still', r.lost ? 'Arms straight, face over the phone. More light helps.' : 'Finding your top position.');
     return;
   }
   block.press(r.p, 620);
-  if (r.event === 'down') { block.crumble(.8); block.thud(); }
+  // The rock starts to tick on the way down.
+  if (r.p < .12) leaning = false; else if (r.p > .25 && r.state === 'up' && !leaning) { leaning = true; sound.play('down', beneath(reps + 1)); }
+  if (r.event === 'down') { block.crumble(.8); block.thud(); sound.play('hit', beneath(reps + 1)); }
   if (r.event === 'rep') { counted(r.reps); nudge = 0; }
-  else if (r.event === 'shallow') { nudge = now; say(`Set ${session.sets.length + 1}`, 'Go lower for that one to count.'); }
+  else if (r.event === 'shallow') { nudge = now; sound.play('shallow'); say(`Set ${session.sets.length + 1}`, 'Go lower for that one to count.'); }
   else if (r.lostFor > 1500 && r.state === 'up') say('I lost your face', reps ? 'Stay away and this set ends by itself.' : 'Bring your face back over the phone.');
   else if (!r.lost && $('title').textContent === 'I lost your face') say(`Set ${session.sets.length + 1}`);
   if (reps && r.lostFor > (r.state === 'up' ? 4500 : 9000)) endSet(r.lostFor);
@@ -133,7 +130,7 @@ function endSet(idle = 0) {
   run++; $('stage').disabled = false; block.press(0);
   if (!reps) { if (session.sets.length) return rest(); return home(); }
   session.sets.push({ reps, secs: Math.max(1, Math.round((Date.now() - setAt - idle) / 1000)), rest: 0 });
-  reps = 0; restAt = Date.now(); store.put(session); draft(); rest();
+  reps = 0; restAt = Date.now(); store.put(session); draft(); sound.play('land', { sets: session.sets.length }); rest();
 }
 
 // Rest: the finished set drops to the floor as a layer and the block swells back up as you recover.
@@ -147,7 +144,7 @@ function rest() {
     block.number(left); block.press(left / len, 30);
     if (left) return say('Rest', `${count(total(session), 'push-up')} so far.`);
     say('Ready when you are', `${count(total(session), 'push-up')} so far.`);
-    if (!rang) { rang = true; if (Date.now() - restAt < len * 1000 + 3000) knock(320, .4); }
+    if (!rang) { rang = true; if (Date.now() - restAt < len * 1000 + 3000) sound.play('ready'); }
   };
   const fixText = () => { $('fix-label').textContent = `Set ${next - 1}: ${session.sets.at(-1).reps}`; };
   const fix = d => { const s = session.sets.at(-1); s.reps = Math.min(999, Math.max(1, s.reps + d)); store.put(session); fixText(); block.layers(session.sets); tick(); };
@@ -160,13 +157,13 @@ function route() {
   if (h && phase !== 'home') home();
   $('history').hidden = !h; $('press').hidden = h;
   // The layers settle into place, unless The Drop is about to play.
-  if (h) { $('strata').classList.toggle('fresh', !dropping); setTimeout(() => $('strata').classList.remove('fresh'), 1600); drawHistory(); scrollTo(0, 0); if (dropping) { const n = dropping; dropping = 0; dropIn(n, knock, () => toast(`Saved ${count(n, 'push-up')}`)); } } else if (phase === 'home') home();
+  if (h) { $('strata').classList.toggle('fresh', !dropping); setTimeout(() => $('strata').classList.remove('fresh'), 1600); drawHistory(); scrollTo(0, 0); if (dropping) { const n = dropping; dropping = 0; dropIn(n, sound, () => toast(`Saved ${count(n, 'push-up')}`)); } } else if (phase === 'home') home();
 }
 const go = h => { location.hash = h; };
 
 // Nose tap: pressing the block is going down, letting go is coming up.
 let downAt = 0, lastTap = 0;
-$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && touch() && !downAt) { downAt = Date.now(); block.press(1, 900); setTimeout(() => { block.crumble(.8); block.thud(); }, 90); } });
+$('stage').addEventListener('pointerdown', () => { if (phase === 'home') block.press(.55); if (phase === 'work' && touch() && !downAt) { downAt = Date.now(); block.press(1, 900); sound.play('hit', beneath(reps + 1), .09); setTimeout(() => { block.crumble(.8); block.thud(); }, 90); } });
 const lift = () => {
   if (phase === 'home') block.press(0);
   if (!downAt) return; downAt = 0; block.press(0);

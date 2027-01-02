@@ -6,6 +6,6 @@ Everything runs on the phone. Camera pictures are never saved or sent, and worko
 
 The design idea and rules are in `docs/principles.md`, and choices are logged in `docs/decisions/`.
 
-Plain HTML, CSS and JavaScript with no build step. `counter.js` holds the counting logic. After changing a file in `vendor/`, raise the number in `sw.js`.
+Plain HTML, CSS and JavaScript with no build step. `counter.js` holds the counting logic and `sound.js` makes the sounds. After changing a file in `vendor/`, raise the number in `sw.js`.
 
 Face tracking: MediaPipe Tasks Vision 0.10.21 (Apache 2.0). Typeface: Anybody (SIL Open Font License). Licences are in `vendor/`.
